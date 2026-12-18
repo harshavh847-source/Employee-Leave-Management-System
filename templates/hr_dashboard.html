@@ -1,0 +1,159 @@
+
+<!DOCTYPE html>
+<html>
+<head>
+    <title>HR Dashboard</title>
+
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background: #f2f5fa;
+            margin: 0;
+            padding: 30px;
+        }
+
+        h1 {
+            color: #243b64;
+        }
+
+        h2 {
+            color: #243b64;
+        }
+
+        .container {
+            display: flex;
+            gap: 20px;
+            margin-top: 30px;
+            flex-wrap: wrap;
+        }
+
+        .card {
+            background: white;
+            padding: 25px;
+            border-radius: 10px;
+            flex: 1;
+            min-width: 160px;
+            box-shadow: 0 2px 8px #ccc;
+        }
+
+        .card h3 {
+            color: #555;
+        }
+
+        .number {
+            font-size: 32px;
+            font-weight: bold;
+            color: #2563eb;
+        }
+
+        table {
+            width: 100%;
+            background: white;
+            border-collapse: collapse;
+            margin-top: 20px;
+            box-shadow: 0 2px 8px #ccc;
+        }
+
+        th, td {
+            padding: 13px;
+            border: 1px solid #ddd;
+            text-align: center;
+        }
+
+        th {
+            background: #243b64;
+            color: white;
+        }
+
+        .pending {
+            color: orange;
+            font-weight: bold;
+        }
+
+        .approved {
+            color: green;
+            font-weight: bold;
+        }
+
+        .rejected {
+            color: red;
+            font-weight: bold;
+        }
+
+        a {
+            display: inline-block;
+            margin-top: 25px;
+            background: #2563eb;
+            color: white;
+            padding: 12px 20px;
+            text-decoration: none;
+            border-radius: 6px;
+        }
+    </style>
+</head>
+
+<body>
+
+    <h1>HR Dashboard</h1>
+    <h3>Welcome, HR Manager!</h3>
+
+    <div class="container">
+
+        <div class="card">
+            <h3>Total Employees</h3>
+            <div class="number">{{ total_employees }}</div>
+        </div>
+
+        <div class="card">
+            <h3>Total Leave Requests</h3>
+            <div class="number">{{ total_requests }}</div>
+        </div>
+
+        <div class="card">
+            <h3>Approved Leaves</h3>
+            <div class="number">{{ approved }}</div>
+        </div>
+
+        <div class="card">
+            <h3>Pending Leaves</h3>
+            <div class="number">{{ pending }}</div>
+        </div>
+
+    </div>
+
+    <h2>All Employee Leave Records</h2>
+
+    <table>
+        <tr>
+            <th>Employee Email</th>
+            <th>Leave Type</th>
+            <th>From Date</th>
+            <th>To Date</th>
+            <th>Reason</th>
+            <th>Status</th>
+        </tr>
+
+        {% for leave in requests %}
+        <tr>
+            <td>{{ leave.employee_email }}</td>
+            <td>{{ leave.leave_type }}</td>
+            <td>{{ leave.start_date }}</td>
+            <td>{{ leave.end_date }}</td>
+            <td>{{ leave.reason }}</td>
+            <td class="{{ leave.status|lower }}">
+                {{ leave.status }}
+            </td>
+        </tr>
+
+        {% else %}
+        <tr>
+            <td colspan="6">No leave records found.</td>
+        </tr>
+        {% endfor %}
+
+    </table>
+
+    <a href="/hr">Refresh Dashboard</a>
+
+</body>
+</html>

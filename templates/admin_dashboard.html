@@ -1,0 +1,105 @@
+
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Admin Dashboard</title>
+
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background: #eef2f7;
+            margin: 0;
+        }
+
+        header {
+            background: #17365d;
+            color: white;
+            text-align: center;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1000px;
+            margin: 40px auto;
+            padding: 20px;
+        }
+
+        .cards {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 20px;
+        }
+
+        .card {
+            background: white;
+            padding: 30px;
+            text-align: center;
+            border-radius: 12px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+        }
+
+        .card h2 {
+            color: #17365d;
+        }
+
+        .card p {
+            font-size: 32px;
+            font-weight: bold;
+            color: #198754;
+        }
+
+        .link {
+            display: inline-block;
+            margin-top: 25px;
+            padding: 12px 20px;
+            background: #17365d;
+            color: white;
+            text-decoration: none;
+            border-radius: 6px;
+        }
+    </style>
+</head>
+
+<body>
+
+<header>
+    <h1>Employee Leave Management System</h1>
+    <h2>Admin Dashboard</h2>
+</header>
+
+<div class="container">
+
+    <h2>Welcome, Admin!</h2>
+
+    <div class="cards">
+
+        <div class="card">
+            <h2>Total Employees</h2>
+            <p>{{ total_employees }}</p>
+        </div>
+
+        <div class="card">
+            <h2>Leave Requests</h2>
+            <p>{{ total_requests }}</p>
+        </div>
+
+        <div class="card">
+            <h2>Approved Leaves</h2>
+            <p>{{ approved }}</p>
+        </div>
+
+        <div class="card">
+            <h2>Rejected Leaves</h2>
+            <p>{{ rejected }}</p>
+        </div>
+
+    </div>
+
+    <a href="/manage_leaves" class="link">
+        Manage Leave Requests
+    </a>
+
+</div>
+
+</body>
+</html>
