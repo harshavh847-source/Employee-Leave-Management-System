@@ -50,12 +50,20 @@
 
         .link {
             display: inline-block;
-            margin-top: 25px;
+            margin: 25px 10px 0 0;
             padding: 12px 20px;
             background: #17365d;
             color: white;
             text-decoration: none;
             border-radius: 6px;
+        }
+
+        .employee-link {
+            background: #198754;
+        }
+
+        .logout {
+            background: #dc3545;
         }
     </style>
 </head>
@@ -97,6 +105,14 @@
 
     <a href="/manage_leaves" class="link">
         Manage Leave Requests
+    </a>
+
+    <a href="/manage_employees" class="link employee-link">
+        Manage Employees
+    </a>
+
+    <a href="/logout" class="link logout">
+        Logout
     </a>
 
 </div>

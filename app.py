@@ -4,20 +4,18 @@ from functools import wraps
 import mysql.connector
 import os
 from dotenv import load_dotenv
+from werkzeug.security import generate_password_hash, check_password_hash
 
-# Load environment variables
 load_dotenv()
 
 app = Flask(__name__)
-
-# Flask Secret Key
 app.secret_key = os.getenv("SECRET_KEY")
 
 if not app.secret_key:
     raise RuntimeError("SECRET_KEY is missing from .env file")
 
 
-# MySQL Database Connection
+# Database connection
 def get_db_connection():
     return mysql.connector.connect(
         host=os.getenv("MYSQL_HOST"),
@@ -27,7 +25,7 @@ def get_db_connection():
     )
 
 
-# Login Protection
+# Login protection
 def login_required(role=None):
     def decorator(func):
         @wraps(func)
@@ -36,39 +34,56 @@ def login_required(role=None):
                 return redirect(url_for('home'))
 
             if role and session.get('user_role') != role:
-                return "Access Denied! You are not authorized.", 403
+                return "Access Denied!", 403
 
             return func(*args, **kwargs)
         return wrapper
     return decorator
 
 
-# Login Page
+# Login page
 @app.route('/', methods=['GET', 'POST'])
 def home():
-
     if request.method == 'POST':
+        email = request.form.get('email', '').strip()
+        password = request.form.get('password', '')
 
-        email = request.form.get('email')
-        password = request.form.get('password')
-
+        # Admin login
         if (email == os.getenv("ADMIN_EMAIL")
                 and password == os.getenv("ADMIN_PASSWORD")):
+            session.clear()
             session['user_role'] = 'admin'
             session['email'] = email
             return redirect(url_for('admin_dashboard'))
 
-        elif (email == os.getenv("EMPLOYEE_EMAIL")
-                and password == os.getenv("EMPLOYEE_PASSWORD")):
-            session['user_role'] = 'employee'
-            session['email'] = email
-            return redirect(url_for('employee_dashboard'))
-
-        elif (email == os.getenv("HR_EMAIL")
+        # HR login
+        if (email == os.getenv("HR_EMAIL")
                 and password == os.getenv("HR_PASSWORD")):
+            session.clear()
             session['user_role'] = 'hr'
             session['email'] = email
             return redirect(url_for('hr_dashboard'))
+
+        # Employee login from database
+        db = get_db_connection()
+        cursor = db.cursor(dictionary=True)
+
+        cursor.execute(
+            "SELECT * FROM employees WHERE email=%s AND is_active=TRUE",
+            (email,)
+        )
+        employee = cursor.fetchone()
+
+        cursor.close()
+        db.close()
+
+        if employee and check_password_hash(
+                employee['password_hash'], password):
+            session.clear()
+            session['user_role'] = 'employee'
+            session['email'] = employee['email']
+            session['employee_name'] = employee['name']
+            return redirect(url_for('employee_dashboard'))
 
         return render_template(
             'login.html',
@@ -85,13 +100,15 @@ def logout():
     return redirect(url_for('home'))
 
 
-# Admin Dashboard
+# Admin dashboard
 @app.route('/admin')
 @login_required('admin')
 def admin_dashboard():
-
     db = get_db_connection()
     cursor = db.cursor(dictionary=True)
+
+    cursor.execute("SELECT COUNT(*) AS total FROM employees WHERE is_active=TRUE")
+    total_employees = cursor.fetchone()['total']
 
     cursor.execute("SELECT COUNT(*) AS total FROM leave_requests")
     total_requests = cursor.fetchone()['total']
@@ -111,20 +128,112 @@ def admin_dashboard():
 
     return render_template(
         'admin_dashboard.html',
-        total_employees=1,
+        total_employees=total_employees,
         total_requests=total_requests,
         approved=approved,
         rejected=rejected
     )
 
 
-# HR Dashboard
+# Manage employees
+@app.route('/manage_employees')
+@login_required('admin')
+def manage_employees():
+    db = get_db_connection()
+    cursor = db.cursor(dictionary=True)
+
+    cursor.execute(
+        "SELECT id, name, email, department, is_active "
+        "FROM employees ORDER BY id"
+    )
+    employees = cursor.fetchall()
+
+    cursor.close()
+    db.close()
+
+    return render_template(
+        'manage_employees.html',
+        employees=employees
+    )
+
+
+# Add employee
+@app.route('/add_employee', methods=['POST'])
+@login_required('admin')
+def add_employee():
+    name = request.form.get('name', '').strip()
+    email = request.form.get('email', '').strip()
+    department = request.form.get('department', '').strip()
+    password = request.form.get('password', '')
+
+    if not name or not email or not department or not password:
+        return "Please fill all employee details.", 400
+
+    if len(password) < 8:
+        return "Password must contain at least 8 characters.", 400
+
+    db = get_db_connection()
+    cursor = db.cursor()
+
+    try:
+        cursor.execute(
+            """
+            INSERT INTO employees
+            (name, email, password_hash, department)
+            VALUES (%s, %s, %s, %s)
+            """,
+            (
+                name,
+                email,
+                generate_password_hash(password),
+                department
+            )
+        )
+        db.commit()
+    except mysql.connector.IntegrityError:
+        db.rollback()
+        cursor.close()
+        db.close()
+        return "This employee email already exists.", 400
+
+    cursor.close()
+    db.close()
+
+    return redirect(url_for('manage_employees'))
+
+
+# Activate or deactivate employee
+@app.route('/toggle_employee/<int:employee_id>', methods=['POST'])
+@login_required('admin')
+def toggle_employee(employee_id):
+    db = get_db_connection()
+    cursor = db.cursor()
+
+    cursor.execute(
+        """
+        UPDATE employees
+        SET is_active = NOT is_active
+        WHERE id = %s
+        """,
+        (employee_id,)
+    )
+
+    db.commit()
+    cursor.close()
+    db.close()
+
+    return redirect(url_for('manage_employees'))
+
+
+# HR dashboard
 @app.route('/hr')
 @login_required('hr')
 def hr_dashboard():
-
     db = get_db_connection()
     cursor = db.cursor(dictionary=True)
+
+    cursor.execute("SELECT COUNT(*) AS total FROM employees WHERE is_active=TRUE")
+    total_employees = cursor.fetchone()['total']
 
     cursor.execute("SELECT COUNT(*) AS total FROM leave_requests")
     total_requests = cursor.fetchone()['total']
@@ -147,7 +256,7 @@ def hr_dashboard():
 
     return render_template(
         'hr_dashboard.html',
-        total_employees=1,
+        total_employees=total_employees,
         total_requests=total_requests,
         approved=approved,
         pending=pending,
@@ -155,11 +264,10 @@ def hr_dashboard():
     )
 
 
-# Manage Leave Requests - Admin Only
+# Manage leave requests - Admin only
 @app.route('/manage_leaves')
 @login_required('admin')
 def manage_leaves():
-
     db = get_db_connection()
     cursor = db.cursor(dictionary=True)
 
@@ -169,21 +277,16 @@ def manage_leaves():
     cursor.close()
     db.close()
 
-    return render_template(
-        'manage_leaves.html',
-        requests=requests
-    )
+    return render_template('manage_leaves.html', requests=requests)
 
 
-# Approve or Reject Leave - Admin Only
+# Approve or reject leave
 @app.route('/update_leave/<int:leave_id>', methods=['POST'])
 @login_required('admin')
 def update_leave(leave_id):
-
     status = request.form.get('status')
 
     if status in ['Approved', 'Rejected']:
-
         db = get_db_connection()
         cursor = db.cursor()
 
@@ -199,11 +302,10 @@ def update_leave(leave_id):
     return redirect(url_for('manage_leaves'))
 
 
-# Employee Dashboard
+# Employee dashboard
 @app.route('/employee')
 @login_required('employee')
 def employee_dashboard():
-
     db = get_db_connection()
     cursor = db.cursor(dictionary=True)
 
@@ -224,20 +326,20 @@ def employee_dashboard():
     )
 
 
-# Apply for Leave - Employee Only
+# Apply for leave
 @app.route('/apply_leave', methods=['GET', 'POST'])
 @login_required('employee')
 def apply_leave():
-
     if request.method == 'POST':
-
         db = get_db_connection()
         cursor = db.cursor()
 
         cursor.execute(
-            """INSERT INTO leave_requests
+            """
+            INSERT INTO leave_requests
             (employee_email, leave_type, start_date, end_date, reason, status)
-            VALUES (%s, %s, %s, %s, %s, %s)""",
+            VALUES (%s, %s, %s, %s, %s, %s)
+            """,
             (
                 session['email'],
                 request.form.get('leave_type'),
@@ -257,6 +359,5 @@ def apply_leave():
     return render_template('apply_leave.html')
 
 
-# Run Flask application for Docker
 if __name__ == '__main__':
     app.run(host='0.0.0.0', port=5000, debug=True)
